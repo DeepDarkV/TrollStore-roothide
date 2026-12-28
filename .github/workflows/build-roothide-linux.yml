@@ -68,6 +68,15 @@ jobs:
           grep -rl 'brew --prefix' --include=Makefile . | xargs -r sed -i 's#-I$(shell brew --prefix)/opt/libarchive/include#-I/opt/archive-include#g' || true
           grep -rn 'brew --prefix' --include=Makefile . || true
 
+      - name: Provide compiler-rt availability helper
+        run: |
+          set -e
+          # The Linux LLVM toolchain ships no libclang_rt.ios.a, so supply the
+          # @available() helper (__isPlatformVersionAtLeast) from LLVM sources.
+          curl -fsSL -o RootHelper/ci_os_version_check.m \
+            https://raw.githubusercontent.com/llvm/llvm-project/llvmorg-19.1.0/compiler-rt/lib/builtins/os_version_check.c
+          head -3 RootHelper/ci_os_version_check.m
+
       - name: Build roothide deb
         run: |
           set -e

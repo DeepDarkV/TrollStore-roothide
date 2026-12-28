@@ -62,7 +62,10 @@ jobs:
 
       - name: Patch Homebrew include paths for Linux
         run: |
-          grep -rl 'brew --prefix' --include=Makefile . | xargs -r sed -i 's#-I$(shell brew --prefix)/opt/libarchive/include#-I/usr/include#g' || true
+          set -e
+          sudo mkdir -p /opt/archive-include
+          sudo cp /usr/include/archive.h /usr/include/archive_entry.h /opt/archive-include/
+          grep -rl 'brew --prefix' --include=Makefile . | xargs -r sed -i 's#-I$(shell brew --prefix)/opt/libarchive/include#-I/opt/archive-include#g' || true
           grep -rn 'brew --prefix' --include=Makefile . || true
 
       - name: Build roothide deb

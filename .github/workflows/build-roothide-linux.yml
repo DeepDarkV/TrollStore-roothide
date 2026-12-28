@@ -27,7 +27,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential fakeroot rsync curl perl zip unzip xz-utils git \
-            libxml2 libtinfo6 libssl-dev libarchive-dev pkg-config ldid dpkg-dev
+            libxml2 libtinfo6 libssl-dev libarchive-dev libplist-dev pkg-config dpkg-dev
+
+      - name: Build ldid (Linux host tool)
+        run: |
+          set -e
+          git clone --depth=1 https://github.com/ProcursusTeam/ldid.git /tmp/ldid
+          make -C /tmp/ldid -j"$(nproc)"
+          sudo install -m755 /tmp/ldid/ldid /usr/local/bin/ldid
+          ldid -h 2>&1 | head -3 || true
 
       - name: Set up roothide Theos (Linux toolchain)
         run: |

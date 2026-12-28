@@ -1,0 +1,78 @@
+name: Build TrollStore Lite (roothide, linux)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "roothide-linux-*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    env:
+      SDK_VERSION: "16.5"
+
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential fakeroot rsync curl perl zip unzip xz-utils git \
+            libxml2 libtinfo6 libssl-dev libarchive-dev pkg-config ldid dpkg-dev
+
+      - name: Set up roothide Theos (Linux toolchain)
+        run: |
+          set -e
+          git clone --recursive https://github.com/roothide/theos.git "$HOME/theos"
+          mkdir -p "$HOME/theos/toolchain/linux"
+          curl -fSL https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-amd64.tar.xz -o /tmp/tc.tar.xz
+          tar -xJf /tmp/tc.tar.xz -C "$HOME/theos/toolchain/"
+          ls "$HOME/theos/toolchain/linux/iphone/bin" | head -30
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+
+      - name: Install iOS SDK
+        run: |
+          set -e
+          mkdir -p "$THEOS/sdks"
+          if ! ls "$THEOS/sdks" | grep -q "iPhoneOS${SDK_VERSION}.sdk"; then
+            git clone -n --depth=1 --filter=tree:0 https://github.com/theos/sdks.git "$RUNNER_TEMP/sdks"
+            cd "$RUNNER_TEMP/sdks"
+            git sparse-checkout set --no-cone "iPhoneOS${SDK_VERSION}.sdk"
+            git checkout
+            cp -r "iPhoneOS${SDK_VERSION}.sdk" "$THEOS/sdks/"
+          fi
+          ls -la "$THEOS/sdks"
+
+      - name: Patch Homebrew include paths for Linux
+        run: |
+          grep -rl 'brew --prefix' --include=Makefile . | xargs -r sed -i 's#-I$(shell brew --prefix)/opt/libarchive/include#-I/usr/include#g' || true
+          grep -rn 'brew --prefix' --include=Makefile . || true
+
+      - name: Build roothide deb
+        run: |
+          set -e
+          make make_trollstore_lite_roothide
+          echo "--- produced packages ---"
+          find ./TrollStoreLite/packages -maxdepth 1 -name '*.deb' -print
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p out
+          cp ./TrollStoreLite/packages/*.deb out/
+          ls -la out
+
+      - name: Upload deb artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrollStoreLite-roothide-deb
+          path: out/*.deb
+          if-no-files-found: error
